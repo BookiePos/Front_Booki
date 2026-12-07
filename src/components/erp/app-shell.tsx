@@ -4,6 +4,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { OnboardingProvider } from "@/lib/onboarding/onboarding-context"
 import { AvisoFiscalPanel } from "@/components/onboarding/aviso-fiscal"
 import { WelcomeDialog } from "@/components/onboarding/welcome-dialog"
+import { RutaImplementacionBarra } from "@/components/onboarding/ruta-implementacion-barra"
 import { ProductTour } from "@/components/onboarding/product-tour"
 import { GuideAutoStart } from "@/components/onboarding/guide-autostart"
 import { FondoLibro } from "@/components/ui/fondo-libro"
@@ -41,6 +42,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             de tabla, y a 390px eso se nota.
           */}
           <div className="mx-auto w-full max-w-[1320px] min-w-0 flex-1 px-4 pt-5 pb-16 sm:px-6 md:px-8 md:pt-7">
+            <RutaImplementacionBarra />
             <AvisoFiscalPanel />
             {children}
           </div>

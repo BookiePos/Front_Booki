@@ -38,6 +38,34 @@ export interface AyudaModulo {
 }
 
 export const AYUDA_MODULOS: AyudaModulo[] = [
+  // ── Implementación guiada ──────────────────────────────────────────────────
+  {
+    match: /^\/panel\/implementacion/,
+    titulo: "Implementación",
+    paraQue:
+      "La ruta para dejar tu negocio listo para vender, en orden: primero tus datos, después lo que compras, lo que preparas y lo que vendes.",
+    tareas: [
+      {
+        titulo: "Llenar un paso",
+        pasos: [
+          "Lee qué es y qué dejar lleno.",
+          "Toca el botón del paso: se abre la pantalla donde se llena.",
+          "Cuando termines, toca “Volver a la implementación”, arriba.",
+          "Toca “Listo, sigamos”. Si ya estaba cargado, se marca solo.",
+        ],
+      },
+      {
+        titulo: "Saltar lo que no usas",
+        pasos: [
+          "Toca “No lo uso”: sale de la cuenta y del tiempo que falta.",
+          "Si cambias de idea, ábrelo en la lista y toca “Sí lo uso”.",
+        ],
+      },
+    ],
+    terminos: [],
+    consejo:
+      "No tienes que hacerlo todo hoy. Con tus datos, tus productos y la caja ya puedes vender; lo demás queda en «Lo hago después».",
+  },
   // ── Punto de venta ─────────────────────────────────────────────────────────
   {
     match: /^\/pos\/caja/,

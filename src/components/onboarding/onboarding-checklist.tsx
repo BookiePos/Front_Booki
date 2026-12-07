@@ -13,6 +13,7 @@ import {
   X,
   PartyPopper,
   Compass,
+  Route,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
@@ -217,6 +218,19 @@ export function OnboardingChecklist() {
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {/* La ruta completa, para quien quiere dejarlo todo listo y no
+                solo estos cinco pasos. */}
+            {(hasPermission("sede.manage") || hasPermission("users.manage")) && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                render={<Link href="/panel/implementacion" />}
+              >
+                <Route className="size-4" />
+                Implementación paso a paso
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"

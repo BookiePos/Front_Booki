@@ -5,6 +5,7 @@ import {
   MonitorSmartphone,
   UtensilsCrossed,
   Store,
+  Route,
   Wallet,
   Boxes,
   Factory,
@@ -149,6 +150,9 @@ export const navSections: NavSection[] = [
   {
     label: "Ajustes",
     items: [
+      // La ruta de arranque vive aquí y no solo en el Inicio: quien ocultó
+      // los primeros pasos o dejó algo "para después" tiene que poder volver.
+      { title: "Implementación", href: "/panel/implementacion", icon: Route, requiredPermissions: ["sede.manage", "users.manage"] },
       { title: "Sedes", href: "/panel/sedes", icon: Store, requiredPermissions: ["sede.manage"] },
       { title: "Usuarios y roles", href: "/panel/config/usuarios", icon: UserCog, requiredPermissions: ["users.manage"] },
       { title: "Parámetros", href: "/panel/config/parametros", icon: SlidersHorizontal, requiredPermissions: ["params.manage"] },
