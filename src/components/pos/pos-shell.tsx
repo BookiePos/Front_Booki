@@ -40,6 +40,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { RutaImplementacionBarra } from "@/components/onboarding/ruta-implementacion-barra"
 
 /** ¿La ruta actual corresponde a este ítem de navegación? */
 /**
@@ -316,6 +317,7 @@ export function PosShell({ children }: { children: React.ReactNode }) {
             El hueco inferior reserva sitio para la barra de navegación fija
             —56px— más aire; desaparece en `lg:`, donde la nav es lateral. */}
         <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:pb-6">
+          <RutaImplementacionBarra />
           <AvisoFiscalSedeActiva />
           {children}
         </main>

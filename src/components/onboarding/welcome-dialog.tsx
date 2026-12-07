@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useRouter } from "next/navigation"
 import {
   X,
   CircleHelp,
@@ -11,6 +12,7 @@ import {
   FileText,
   ArrowRight,
   Compass,
+  Route,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
@@ -59,7 +61,15 @@ function highlightsFor(isRetail: boolean): Highlight[] {
 
 export function WelcomeDialog() {
   const { welcomeOpen, dismissWelcome, startTour } = useOnboarding()
-  const { user, isRetail } = useAuth()
+  const { user, isRetail, hasPermission } = useAuth()
+  const router = useRouter()
+  // La implementación la hace quien puede configurar el negocio; al cajero le
+  // basta el recorrido de un minuto.
+  const puedeImplementar = hasPermission("sede.manage") || hasPermission("users.manage")
+  const empezar = () => {
+    dismissWelcome()
+    router.push("/panel/implementacion")
+  }
 
   // Escape cierra la bienvenida.
   //
@@ -146,20 +156,45 @@ export function WelcomeDialog() {
             abrirla": es la frase que quita el miedo a cerrarla, y dejarla
             dentro del scroll era dejarla sin leer. */}
         <div className="flex shrink-0 flex-col gap-2 border-t border-border px-6 py-4">
-          <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <Button className="gap-2 sm:flex-1" onClick={startTour}>
-              <Compass className="size-4" />
-              Muéstrame en un minuto
-            </Button>
-            <Button
-              variant="outline"
-              className="gap-2 sm:flex-1"
-              onClick={dismissWelcome}
-            >
-              Explorar por mi cuenta
-              <ArrowRight className="size-4" />
-            </Button>
-          </div>
+          {puedeImplementar ? (
+            <>
+              {/* La ruta va primero: es lo que quita el miedo de "no sé por
+                  dónde empezar". El recorrido de un minuto solo enseña dónde
+                  está cada cosa, no deja nada lleno. */}
+              <Button className="gap-2" onClick={empezar}>
+                <Route className="size-4" />
+                Dejar mi negocio listo, paso a paso
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                De 30 a 60 minutos. Puedes saltar lo que no uses y seguir otro día.
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button variant="outline" className="gap-2 sm:flex-1" onClick={startTour}>
+                  <Compass className="size-4" />
+                  Solo muéstrame la pantalla
+                </Button>
+                <Button variant="ghost" className="gap-2 sm:flex-1" onClick={dismissWelcome}>
+                  Explorar por mi cuenta
+                  <ArrowRight className="size-4" />
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-col gap-2 sm:flex-row-reverse">
+              <Button className="gap-2 sm:flex-1" onClick={startTour}>
+                <Compass className="size-4" />
+                Muéstrame en un minuto
+              </Button>
+              <Button
+                variant="outline"
+                className="gap-2 sm:flex-1"
+                onClick={dismissWelcome}
+              >
+                Explorar por mi cuenta
+                <ArrowRight className="size-4" />
+              </Button>
+            </div>
+          )}
           <p className="text-center text-xs leading-relaxed text-muted-foreground">
             En cada pantalla, el botón{" "}
             <span className="inline-flex items-center gap-0.5 font-medium text-foreground">

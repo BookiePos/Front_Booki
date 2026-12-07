@@ -8,9 +8,11 @@ import {
   useMemo,
   useState,
 } from "react"
+import { usePathname } from "next/navigation"
 
 import { useAuth } from "@/lib/auth-context"
 import { useLoadEffect } from "@/hooks/use-load-effect"
+import type { EstadoPaso, PasoId } from "@/lib/onboarding/implementacion"
 
 /**
  * Estado del onboarding, persistido por usuario en localStorage. Recuerda si ya
@@ -25,6 +27,14 @@ interface OnboardingState {
   completedSteps: string[]
   /** Ids de las guías de sección que ya se abrieron solas (una vez por módulo). */
   seenGuides: string[]
+  /** Lo que la persona decidió en cada paso de la implementación guiada. */
+  implementacion: Partial<Record<PasoId, EstadoPaso>>
+  /**
+   * Paso de la implementación que la persona salió a llenar en otra pantalla.
+   * Mientras está puesto, el panel muestra arriba el camino de vuelta: sin él,
+   * quien entraba a Inventario desde la ruta ya no sabía cómo regresar.
+   */
+  rutaPaso: PasoId | null
 }
 
 const EMPTY: OnboardingState = {
@@ -33,6 +43,8 @@ const EMPTY: OnboardingState = {
   checklistHidden: false,
   completedSteps: [],
   seenGuides: [],
+  implementacion: {},
+  rutaPaso: null,
 }
 
 /**
@@ -82,6 +94,14 @@ interface OnboardingContextValue {
   hasSeenGuide: (id: string) => boolean
   /** Registra que una guía de sección ya se mostró sola (no repetir). */
   markGuideSeen: (id: string) => void
+
+  /** Decisiones por paso de la implementación guiada. */
+  implementacion: Partial<Record<PasoId, EstadoPaso>>
+  /** Marca un paso (o lo devuelve a "por hacer" con null). */
+  marcarPaso: (id: PasoId, estado: EstadoPaso | null) => void
+  /** Paso que se está llenando fuera de la ruta. */
+  rutaPaso: PasoId | null
+  setRutaPaso: (id: PasoId | null) => void
 }
 
 const OnboardingContext = createContext<OnboardingContextValue | null>(null)
@@ -114,6 +134,7 @@ export function OnboardingProvider({
   children: React.ReactNode
 }) {
   const { user, status } = useAuth()
+  const pathname = usePathname()
   const userId = user?.id ?? null
 
   const [state, setState] = useState<OnboardingState>(EMPTY)
@@ -219,12 +240,35 @@ export function OnboardingProvider({
     [persist],
   )
 
+  const marcarPaso = useCallback(
+    (id: PasoId, estado: EstadoPaso | null) => {
+      persist((prev) => {
+        const implementacion = { ...prev.implementacion }
+        if (estado) implementacion[id] = estado
+        else delete implementacion[id]
+        return { ...prev, implementacion }
+      })
+    },
+    [persist],
+  )
+
+  const setRutaPaso = useCallback(
+    (id: PasoId | null) => {
+      persist((prev) => (prev.rutaPaso === id ? prev : { ...prev, rutaPaso: id }))
+    },
+    [persist],
+  )
+
   // La bienvenida se abre la primera vez (tras registrarse/iniciar sesión) o
   // cuando el usuario la reabre desde el botón "Guía".
+  //
+  // Sola, solo en el Inicio. Antes salía en la primera pantalla que se abriera
+  // —también encima de una ficha de inventario a medio llenar— y tapaba los
+  // clics de quien llegaba por un enlace directo a trabajar.
   const welcomeOpen =
     status === "authenticated" &&
     ready &&
-    (guideForced || !state.welcomeSeen)
+    (guideForced || (!state.welcomeSeen && pathname === "/panel"))
 
   const value = useMemo<OnboardingContextValue>(
     () => ({
@@ -245,6 +289,10 @@ export function OnboardingProvider({
       markStepCompleted,
       hasSeenGuide,
       markGuideSeen,
+      implementacion: state.implementacion,
+      marcarPaso,
+      rutaPaso: state.rutaPaso,
+      setRutaPaso,
     }),
     [
       ready,
@@ -263,6 +311,10 @@ export function OnboardingProvider({
       markStepCompleted,
       hasSeenGuide,
       markGuideSeen,
+      state.implementacion,
+      marcarPaso,
+      state.rutaPaso,
+      setRutaPaso,
     ],
   )
 

@@ -170,7 +170,11 @@ export async function authFetch(
 export async function parseResponse<T>(res: Response): Promise<T> {
   if (res.ok) {
     if (res.status === 204) return undefined as unknown as T
-    return res.json() as Promise<T>
+    // Un handler de Nest que devuelve `null` responde 200 con el cuerpo
+    // VACÍO, y `res.json()` revienta con "Unexpected end of JSON input": la
+    // sede sin QR mostraba ese error en inglés en vez de un formulario vacío.
+    const texto = await res.text()
+    return (texto ? JSON.parse(texto) : null) as T
   }
   let message = `Error ${res.status}`
   let code: string | undefined
