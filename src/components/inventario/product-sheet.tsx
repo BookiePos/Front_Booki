@@ -29,6 +29,8 @@ import {
 import { toast } from "sonner"
 import { ProductImageField } from "@/components/erp/product-image-field"
 import { type Supplier } from "@/lib/erp/api-suppliers"
+import { useAuth } from "@/lib/auth-context"
+import { NombresProveedor } from "@/components/inventario/nombres-proveedor"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { MoneyInput, QuantityInput } from "@/components/ui/money-input"
@@ -82,6 +84,7 @@ export function ProductSheet({
   onRegisterEntry,
   defaultPackaging = false,
 }: ProductSheetProps) {
+  const { hasFeature } = useAuth()
   const [sku, setSku] = React.useState("")
   const [itemType, setItemType] = React.useState<ItemType>("ingredient")
   /**
@@ -167,7 +170,11 @@ export function ProductSheet({
 
   // Unidad en la que se CONSUME: la que el formulario deja elegir para los
   // insumos, y `und` para todo lo demás (así lo manda el payload).
-  const unidadConsumo = isIngredient ? unit : "und"
+  // Un artículo que ya existe conserva su unidad aunque no sea insumo: los
+  // que nacen de una factura o de un CSV pueden venir en kg, y forzarlos a
+  // `und` al guardar la ficha convertía 12 kg en 12 unidades sin avisar.
+  const unidadNoInsumo = mode === "edit" && product?.unit ? product.unit : "und"
+  const unidadConsumo = isIngredient ? unit : unidadNoInsumo
   const presentacionNombre = purchaseUnit.trim()
   const factorValido = purchaseFactor != null && purchaseFactor > 0
   // Cómo se lee la unidad en las frases de ayuda: "gramos", "g".
@@ -269,7 +276,7 @@ export function ProductSheet({
         supplierId: chosenSupplier?._id,
         description: description || undefined,
         categoryId: catId,
-        unit: isIngredient ? unit : "und",
+        unit: isIngredient ? unit : unidadNoInsumo,
         weight: weight ? Number(weight) : undefined,
         // Cadena vacía = quitar la presentación; el backend la valida como par
         // y devuelve 400 con el motivo si falta una de las dos mitades.
@@ -628,6 +635,17 @@ export function ProductSheet({
               Un {presentacionNombre} ={" "}
               {describirContenido(purchaseFactor!, unidadConsumo)}.
             </p>
+          )}
+          {/* El nombre con que llega en cada factura: solo para un insumo
+              ya guardado (hace falta su id) y con compras en el plan. */}
+          {mode === "edit" && product && hasFeature("purchasing") && (
+            <div className="border-t border-border pt-3">
+              <NombresProveedor
+                productId={product._id}
+                unidadConsumo={unidadConsumo}
+                suppliers={suppliers}
+              />
+            </div>
           )}
         </FormSection>
 
