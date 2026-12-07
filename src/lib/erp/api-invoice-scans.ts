@@ -138,6 +138,16 @@ export interface LineDecision {
    * confirma o lo quita antes de aplicar.
    */
   inPurchaseUnits?: boolean
+  /**
+   * Cuánto trae UNA unidad del renglón en la unidad de consumo: "AZUCAR
+   * MORENA 2.5KG" son 2.500 g. Es lo que vende ESTE proveedor y manda sobre
+   * la presentación de la ficha. Al aplicar, queda aprendido con el nombre.
+   */
+  contenido?: number
+  /** 'alias' = aprendido de facturas anteriores · 'texto' = leído del nombre · 'manual'. */
+  contenidoFuente?: "alias" | "texto" | "manual"
+  /** Vencimiento del lote (AAAA-MM-DD), obligatorio si el insumo es perecedero. */
+  expiresAt?: string
   /** Cómo se emparejó: alias | barcode | sku | name | manual | none. */
   matchedBy?: string
 }
@@ -319,4 +329,63 @@ export async function discardInvoiceScan(
 ): Promise<{ ok: boolean }> {
   const res = await authFetch(`/invoice-scans/${id}`, { method: "DELETE" })
   return parseResponse<{ ok: boolean }>(res)
+}
+
+// ─── Nombres del proveedor ───────────────────────────────────────────────────
+//
+// Cómo llama cada proveedor a un insumo: "AZUCAR IMPERIAL MORENA 2.5KG" es la
+// Azúcar morena y trae 2.500 g. Se aprenden al aplicar facturas por foto y se
+// pueden ver, corregir o cargar a mano desde la ficha del insumo.
+
+export interface NombreProveedor {
+  id: string
+  supplierId: string
+  supplierName: string
+  productId: string
+  /** Tal como lo escribe el proveedor. */
+  texto: string
+  /** Cuánto trae una unidad, en la unidad de consumo del insumo. */
+  contenido: number | null
+  veces: number
+  ultimaVez: string | null
+}
+
+export async function listNombresProveedor(filtro: {
+  productId?: string
+  supplierId?: string
+}): Promise<NombreProveedor[]> {
+  const qs = new URLSearchParams()
+  if (filtro.productId) qs.set("productId", filtro.productId)
+  if (filtro.supplierId) qs.set("supplierId", filtro.supplierId)
+  const res = await authFetch(`/supplier-aliases?${qs.toString()}`)
+  return parseResponse<NombreProveedor[]>(res)
+}
+
+export async function createNombreProveedor(payload: {
+  supplierId: string
+  texto: string
+  productId: string
+  contenido?: number
+}): Promise<{ id: string }> {
+  const res = await authFetch("/supplier-aliases", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  })
+  return parseResponse<{ id: string }>(res)
+}
+
+export async function updateNombreProveedor(
+  id: string,
+  payload: { productId?: string; contenido?: number | null },
+): Promise<{ id: string }> {
+  const res = await authFetch(`/supplier-aliases/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  })
+  return parseResponse<{ id: string }>(res)
+}
+
+export async function deleteNombreProveedor(id: string): Promise<{ id: string }> {
+  const res = await authFetch(`/supplier-aliases/${id}`, { method: "DELETE" })
+  return parseResponse<{ id: string }>(res)
 }

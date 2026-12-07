@@ -1579,11 +1579,54 @@ export default function RevisarFacturaPage() {
                                 nuevo={decision.newProduct}
                                 cantidad={line.qty}
                                 marcado={decision.inPurchaseUnits ?? false}
+                                contenido={decision.contenido}
+                                fuente={decision.contenidoFuente}
                                 editable={editable}
                                 onChange={(v) =>
                                   patchDecision(index, { inPurchaseUnits: v })
                                 }
-                              />
+                                onContenido={(c) => {
+                                  const producto = products.find(
+                                    (p) => p._id === decision.productId,
+                                  )
+                                  patchDecision(index, {
+                                    contenido: c ?? undefined,
+                                    contenidoFuente: c ? "manual" : undefined,
+                                    // Sin tamaño propio vuelve a la ficha: en
+                                    // presentación solo si la ficha la tiene.
+                                    inPurchaseUnits: c
+                                      ? true
+                                      : Boolean(producto?.purchaseUnit && producto.purchaseFactor),
+                                  })
+                                }}
+                              />
+                              {/* El inventario no recibe un perecedero sin
+                                  vencimiento: se pide aquí, antes de aplicar,
+                                  y no como error después de crear la compra. */}
+                              {products.find((p) => p._id === decision.productId)
+                                ?.perishable && (
+                                <label className="flex items-center gap-2 text-xs">
+                                  <span className="shrink-0">Vence</span>
+                                  <Input
+                                    type="date"
+                                    className="h-8 w-40"
+                                    value={decision.expiresAt ?? ""}
+                                    onChange={(e) =>
+                                      patchDecision(index, {
+                                        expiresAt: e.target.value || undefined,
+                                      })
+                                    }
+                                    disabled={!editable}
+                                    aria-label={`Vencimiento de ${line.description}`}
+                                    aria-invalid={!decision.expiresAt}
+                                  />
+                                  {!decision.expiresAt && (
+                                    <span className="text-destructive">
+                                      Es perecedero: escribe la fecha.
+                                    </span>
+                                  )}
+                                </label>
+                              )}
                               </div>
                             ) : decision.target === "expense" ? (
                               <SearchableSelect
@@ -1951,17 +1994,25 @@ function PresentacionDeCompra({
   nuevo,
   cantidad,
   marcado,
+  contenido,
+  fuente,
   editable,
   onChange,
+  onContenido,
 }: {
   producto?: InvProduct
   /** Ficha del producto que nace con esta factura, si el renglón lo crea. */
   nuevo?: NewProductDraft
   cantidad?: number
   marcado: boolean
+  /** Tamaño propio del renglón (lo que vende este proveedor). */
+  contenido?: number
+  fuente?: LineDecision["contenidoFuente"]
   editable: boolean
   onChange: (v: boolean) => void
+  onContenido: (c: number | null) => void
 }) {
+  const [escribiendo, setEscribiendo] = React.useState(false)
   const unidadConsumo = producto?.unit ?? nuevo?.unit ?? "und"
   const pres = producto
     ? presentacionDeCompra(producto)
@@ -1976,35 +2027,99 @@ function PresentacionDeCompra({
           ),
         }
       : null
-  if (!pres?.definida) return null
-
   const n = Number(cantidad)
-  const entra =
-    Number.isFinite(n) && n > 0
-      ? describirContenido(n * pres.factor, unidadConsumo)
-      : null
+  const entra = (factor: number) =>
+    Number.isFinite(n) && n > 0 ? describirContenido(n * factor, unidadConsumo) : null
 
-  return (
-    <label className="flex cursor-pointer items-start gap-2 text-xs">
-      <Checkbox
-        checked={marcado}
-        onCheckedChange={(v) => onChange(v === true)}
-        disabled={!editable}
-        aria-label={`La cantidad viene en ${pres.unidad}`}
-      />
-      <span className="leading-tight">
-        Viene en {pres.unidad}
-        <span className="text-muted-foreground">
-          {" "}
-          (de {pres.contenido})
+  // El tamaño por renglón es de un insumo ya existente: al que nace con la
+  // factura se le escribe la presentación en su ficha.
+  if (producto && (contenido || escribiendo)) {
+    const total = contenido ? entra(contenido) : null
+    return (
+      <div className="flex flex-col gap-1 text-xs">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span>Cada una trae</span>
+          <QuantityInput
+            value={contenido ?? null}
+            onValueChange={(v) => onContenido(v && v > 0 ? v : null)}
+            disabled={!editable}
+            autoFocus={escribiendo && !contenido}
+            className="h-7 w-24"
+            sufijo={unidadConsumo}
+            aria-label={`Cuánto trae una unidad, en ${unidadConsumo}`}
+          />
+          {editable && (
+            <button
+              type="button"
+              className="text-muted-foreground underline-offset-2 hover:underline"
+              onClick={() => {
+                setEscribiendo(false)
+                onContenido(null)
+              }}
+            >
+              Quitar
+            </button>
+          )}
         </span>
-        {marcado && entra && (
-          <span className="block text-[11px] text-success-ink">
-            Entran {entra} al inventario.
+        {fuente === "texto" && (
+          <span className="text-[11px] text-muted-foreground">
+            Lo leímos del nombre de la factura. Confírmalo: queda aprendido para
+            este proveedor.
           </span>
         )}
-      </span>
-    </label>
+        {fuente === "alias" && (
+          <span className="text-[11px] text-muted-foreground">
+            Así lo vende este proveedor en facturas anteriores.
+          </span>
+        )}
+        {total && (
+          <span className="text-[11px] text-success-ink">
+            Entran {total} al inventario.
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  const otroTamano = producto && editable && (
+    <button
+      type="button"
+      className="self-start text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+      onClick={() => setEscribiendo(true)}
+    >
+      {pres?.definida
+        ? "Este proveedor lo vende en otro tamaño"
+        : "¿Viene en bolsa, caja o paca? Escribe cuánto trae una"}
+    </button>
+  )
+
+  if (!pres?.definida) return otroTamano || null
+
+  const entraPres = entra(pres.factor)
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="flex cursor-pointer items-start gap-2 text-xs">
+        <Checkbox
+          checked={marcado}
+          onCheckedChange={(v) => onChange(v === true)}
+          disabled={!editable}
+          aria-label={`La cantidad viene en ${pres.unidad}`}
+        />
+        <span className="leading-tight">
+          Viene en {pres.unidad}
+          <span className="text-muted-foreground">
+            {" "}
+            (de {pres.contenido})
+          </span>
+          {marcado && entraPres && (
+            <span className="block text-[11px] text-success-ink">
+              Entran {entraPres} al inventario.
+            </span>
+          )}
+        </span>
+      </label>
+      {otroTamano}
+    </div>
   )
 }
 
