@@ -93,7 +93,8 @@ const COMPROBADORES: Partial<Record<PasoId, Comprobador>> = {
   },
   cobro: async () => {
     const r = await getSalesReport({ from: haceDias(90), to: hoy() })
-    // Tiquetes, no ingresos: la venta de práctica se anula y no deja ingreso.
+    // La venta de práctica no llega al servidor: la marca como hecha el propio
+    // POS al terminarla (`marcarPaso`). Aquí cuenta la primera venta real.
     return {
       hecho: r.totalTickets > 0,
       detalle: r.totalTickets > 0 ? "Ya hiciste tu primera venta." : undefined,

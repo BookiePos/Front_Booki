@@ -165,9 +165,32 @@ import {
 } from "@/lib/pos/api-offline"
 import { imprimirComprobante } from "@/components/pos/impresora-termica"
 import { ventaConEfectivo } from "@/lib/impresion/servicio"
+import { useRouter, useSearchParams } from "next/navigation"
+import { PARAM_PRACTICA, ventaDePractica } from "@/lib/pos/practica"
+import { useOnboarding } from "@/lib/onboarding/onboarding-context"
+import { AvisoPractica } from "@/components/pos/aviso-practica"
 
 export default function VentaPage() {
+  // useSearchParams exige Suspense en el build.
+  return (
+    <React.Suspense fallback={null}>
+      <Venta />
+    </React.Suspense>
+  )
+}
+
+function Venta() {
   const { user, hasPermission, isRetail, isRestaurant } = useAuth()
+  const router = useRouter()
+  const { marcarPaso } = useOnboarding()
+  /**
+   * Venta de práctica (`lib/pos/practica.ts`): la caja de siempre, pero el
+   * cobro no sale del navegador. Ninguna acción que escriba en el servidor
+   * (cuentas, clientes, apertura de caja, factura) corre mientras está activa.
+   */
+  const practica = useSearchParams().get(PARAM_PRACTICA) === "1"
+  const practicaRef = React.useRef(practica)
+  practicaRef.current = practica
   const canSell = hasPermission("pos.sell")
   // Elegir lista de precios a mano es decidir cobrar menos: mismo permiso que
   // aplicar un descuento. El backend lo vuelve a comprobar.
@@ -475,6 +498,10 @@ export default function VentaPage() {
 
   async function quickAddCustomer() {
     if (!ncName.trim() || !ncDoc.trim()) return
+    if (practica) {
+      setCheckoutError("En la práctica no se guardan clientes. Escribe el nombre en el tiquete o cobra como consumidor final.")
+      return
+    }
     setNcBusy(true)
     setCheckoutError(null)
     try {
@@ -508,7 +535,8 @@ export default function VentaPage() {
       // La primera carga de la sede recupera la venta que quedó a medias (un
       // F5, el navegador que se cerró). En ese momento el carrito está vacío:
       // `reiniciarPorSede` lo acaba de limpiar.
-      if (ventaRecuperadaPara.current !== sedeId) {
+      // En la práctica no: la venta a medias es real y se recupera al salir.
+      if (ventaRecuperadaPara.current !== sedeId && !practicaRef.current) {
         ventaRecuperadaPara.current = sedeId
         const recuperada = restaurarCarrito(leerVentaEnCurso(sedeId), lista)
         if (recuperada.length > 0) {
@@ -532,8 +560,10 @@ export default function VentaPage() {
   // intentó recuperar lo suyo, para no borrarlo con el carrito vacío inicial.
   React.useEffect(() => {
     if (!sedeId || ventaRecuperadaPara.current !== sedeId) return
+    // El carrito de práctica no pisa la venta real que quedó guardada.
+    if (practica) return
     guardarVentaEnCurso(sedeId, activeOrderId ? [] : cart)
-  }, [cart, activeOrderId, sedeId])
+  }, [cart, activeOrderId, sedeId, practica])
 
   // Zonas de domicilio de la sede. Se cargan con el catálogo porque el cajero
   // las necesita en el momento de cobrar, no puede esperar a que carguen.
@@ -718,10 +748,10 @@ export default function VentaPage() {
   React.useEffect(() => {
     if (!isRetail) return
     if (screen !== "sell" || checkoutOpen) return
-    if (loading || cajaLoading || !caja) return
+    if (loading || cajaLoading || (!caja && !practica)) return
     const t = setTimeout(() => searchRef.current?.focus(), 40)
     return () => clearTimeout(t)
-  }, [isRetail, screen, checkoutOpen, loading, cajaLoading, caja])
+  }, [isRetail, screen, checkoutOpen, loading, cajaLoading, caja, practica])
 
   // ── Auto-guardado de la cuenta activa (líneas + etiqueta) ──
   React.useEffect(() => {
@@ -876,6 +906,7 @@ export default function VentaPage() {
   }
 
   async function selectOrder(o: Order) {
+    if (avisarSinCuentas()) return
     await flushSave()
     skipSave.current = true
     // La forma de dividir es de la mesa que se estaba cobrando, no de esta.
@@ -889,8 +920,27 @@ export default function VentaPage() {
     setScreen("sell")
   }
 
+  /**
+   * Las cuentas de mesa viven en el servidor: en la práctica no se abren ni se
+   * guardan. Devuelve true si cortó la acción.
+   */
+  function avisarSinCuentas(): boolean {
+    if (!practica) return false
+    toast.info("En la práctica se cobra directo, sin abrir cuentas.", {
+      description: "Las cuentas de mesa se guardan de verdad: pruébalas con una venta real.",
+    })
+    return true
+  }
+
   /** Vuelve al listado de cuentas activas (guardando la cuenta abierta). */
   async function backToList() {
+    if (practica) {
+      // Sin cuentas que listar: la práctica vuelve a una venta vacía.
+      setCart([])
+      setTip(null)
+      setScreen("sell")
+      return
+    }
     await flushSave()
     setActiveOrderId(null)
     setLabel("")
@@ -902,7 +952,7 @@ export default function VentaPage() {
   }
 
   async function newOrder(name: string) {
-    if (!sedeId) return
+    if (!sedeId || avisarSinCuentas()) return
     const trimmed = name.trim()
     setOrderBusy(true)
     try {
@@ -937,7 +987,7 @@ export default function VentaPage() {
 
   /** Convierte el carrito actual (venta directa) en una cuenta abierta. */
   async function saveAsOrder() {
-    if (!sedeId || cart.length === 0) return
+    if (!sedeId || cart.length === 0 || avisarSinCuentas()) return
     setOrderBusy(true)
     try {
       const created = await createOrder({
@@ -1643,10 +1693,65 @@ export default function VentaPage() {
     return ventaOfflineComoSale(venta, sede)
   }
 
+  /**
+   * Cobro de práctica: arma la venta con las cifras que la caja ya mostró y no
+   * llama al servidor. Nada de lo que sigue a un cobro real (factura, alta del
+   * cliente, recargar el stock) aplica.
+   */
+  function cobrarPractica() {
+    setCheckoutError(null)
+    const pagos = splitOn
+      ? toPaymentsPayload(splitRows, { debtorType }, custId || undefined)
+      : undefined
+    const sale = ventaDePractica({
+      lineas: cart.map((i) => ({
+        productId: i.product._id,
+        name: i.product.name,
+        sku: i.product.sku,
+        unit: i.product.unit,
+        qty: i.qty,
+        unitPrice: unitPrice(i),
+        discountAmount: lineDiscount(i) || undefined,
+        discountName: i.discountId ? discountById.get(i.discountId)?.name : undefined,
+      })),
+      bagTaxTotal: incBolsas,
+      tip: tipAmount,
+      deliveryFee,
+      orderType,
+      aCobrar: netTotal,
+      method,
+      received: receivedNum,
+      payments: pagos?.map((p) => ({ method: p.method, amount: p.amount })),
+      customer: customerToSend,
+      seller: sellerPayload,
+      cashierEmail: user?.email ?? "",
+      cashierName: user?.name,
+      sede: sede ? { _id: sede._id, code: sede.code, name: sede.name } : undefined,
+    })
+    setCompletedSale(sale)
+    setCart([])
+    setTip(null)
+    setReceived(null)
+    // Ya recorrió el cobro completo: el paso de la implementación queda hecho.
+    marcarPaso("cobro", "hecho")
+  }
+
+  /** Sale de la práctica a la caja de verdad, con su apertura si hace falta. */
+  function terminarPractica() {
+    setCart([])
+    setTip(null)
+    setCompletedSale(null)
+    router.replace("/pos")
+  }
+
   async function handleConfirm() {
     if (!sedeId) return
     if (sinTarifaBolsa) {
       setCheckoutError(MENSAJE_BOLSA_SIN_TARIFA)
+      return
+    }
+    if (practica) {
+      cobrarPractica()
       return
     }
     setSaving(true)
@@ -1935,7 +2040,9 @@ export default function VentaPage() {
     )
   }
 
-  if (sedeId && !caja) {
+  // La práctica no exige caja abierta: no mueve plata, y quien está
+  // aprendiendo no tiene por qué abrir un turno para probar.
+  if (sedeId && !caja && !practica) {
     return (
       <AperturaCaja
         key={sedeId}
@@ -1970,6 +2077,8 @@ export default function VentaPage() {
           solo tenía sentido frente a "cuenta", y esa oposición era justo lo
           que confundía. Las cuentas abiertas se ofrecen aquí, con su número,
           en vez de ser una pantalla previa obligatoria. */}
+      {practica && <AvisoPractica onTerminar={terminarPractica} />}
+
       {screen === "sell" && (
         <div className="mb-4 flex flex-wrap items-center gap-3">
           {isOrder && (
@@ -2009,7 +2118,7 @@ export default function VentaPage() {
 
           {/* Cuentas abiertas: visible pero opcional, con el número al lado
               para que se vea si hay mesas pendientes sin salir de la venta. */}
-          {!isOrder && (
+          {!isOrder && !practica && (
             <Button
               data-tour="pos-cuentas"
               variant="outline"
@@ -2184,6 +2293,14 @@ export default function VentaPage() {
                 }
                 handlePrintReceipt={handlePrintReceipt}
                 backToList={backToList}
+                practica={
+                  practica
+                    ? {
+                        otra: () => setCompletedSale(null),
+                        terminar: terminarPractica,
+                      }
+                    : undefined
+                }
               />
             </>
           ) : (
@@ -2199,6 +2316,7 @@ export default function VentaPage() {
                 tipAmount={tipAmount}
                 deliveryFee={deliveryFee}
                 netTotal={netTotal}
+                practica={practica}
               />
 
               {/* En móvil el cuerpo entero scrollea y las columnas se apilan con

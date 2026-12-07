@@ -45,6 +45,11 @@ interface CobroCompletadoProps {
   preparandoTiquete?: boolean
   handlePrintReceipt: () => void | Promise<void>
   backToList: () => Promise<void>
+  /**
+   * Venta de práctica (`lib/pos/practica.ts`): el cierre explica que nada
+   * quedó registrado y ofrece repetir o terminar en vez de «Listo».
+   */
+  practica?: { otra: () => void; terminar: () => void }
 }
 
 export function CobroCompletado({
@@ -60,16 +65,24 @@ export function CobroCompletado({
   preparandoTiquete,
   handlePrintReceipt,
   backToList,
+  practica,
 }: CobroCompletadoProps) {
   // Evita el doble clic mientras la tirilla viaja a la impresora.
   const [imprimiendo, setImprimiendo] = React.useState(false)
   return (
     <>
-      <header className="no-print flex shrink-0 items-center gap-3 border-b border-border bg-success/10 px-5 py-4">
-        <CheckCircle2 className="size-9 shrink-0 text-success-ink" />
+      <header
+        className={cn(
+          "no-print flex shrink-0 items-center gap-3 border-b border-border px-5 py-4",
+          practica ? "bg-primary/10" : "bg-success/10",
+        )}
+      >
+        <CheckCircle2
+          className={cn("size-9 shrink-0", practica ? "text-primary" : "text-success-ink")}
+        />
         <div className="min-w-0 flex-1">
           <p className="text-base font-semibold leading-tight">
-            Venta registrada
+            {practica ? "Venta de práctica terminada" : "Venta registrada"}
           </p>
           <p className="font-mono text-xs text-muted-foreground">
             {completedSale.saleNumber}
@@ -80,7 +93,8 @@ export function CobroCompletado({
           aria-label="Cerrar"
           onClick={() => {
             setCheckoutOpen(false)
-            void backToList()
+            if (practica) practica.otra()
+            else void backToList()
           }}
           className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/6 hover:text-foreground"
         >
@@ -93,6 +107,18 @@ export function CobroCompletado({
           va primero y en grande; el recibo se consulta, no se cuenta. */}
       <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto overscroll-contain lg:grid-cols-2 lg:overflow-hidden print:overflow-visible">
         <div className="flex flex-col gap-3 px-5 py-4 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain print:hidden">
+          {practica && (
+            <div role="status" className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+              <p className="font-medium text-foreground">
+                Así termina un cobro de verdad. Esta venta no quedó registrada.
+              </p>
+              <p className="mt-1 text-muted-foreground">
+                No descontó inventario, no entró a la caja ni a la contabilidad
+                y no se envió a la DIAN. Si imprimes el tiquete, sale marcado
+                «sin validez»: sirve para probar la impresora.
+              </p>
+            </div>
+          )}
           {/* La devuelta, grande: es lo que el cajero tiene que contar
               y entregar ya, con el cliente esperando. */}
           {/* Siempre que hubo devuelta, aunque el backend haya
@@ -215,15 +241,39 @@ export function CobroCompletado({
         </Button>
         <ImpresoraTermicaButton />
         <AbrirCajonButton />
-        <Button
-          className="h-12 flex-1 text-base font-semibold"
-          onClick={() => {
-            setCheckoutOpen(false)
-            void backToList()
-          }}
-        >
-          Listo
-        </Button>
+        {practica ? (
+          <>
+            <Button
+              variant="outline"
+              className="h-12 flex-1"
+              onClick={() => {
+                setCheckoutOpen(false)
+                practica.otra()
+              }}
+            >
+              Hacer otra
+            </Button>
+            <Button
+              className="h-12 flex-1 text-base font-semibold"
+              onClick={() => {
+                setCheckoutOpen(false)
+                practica.terminar()
+              }}
+            >
+              Terminar la práctica
+            </Button>
+          </>
+        ) : (
+          <Button
+            className="h-12 flex-1 text-base font-semibold"
+            onClick={() => {
+              setCheckoutOpen(false)
+              void backToList()
+            }}
+          >
+            Listo
+          </Button>
+        )}
       </footer>
     </>
   )

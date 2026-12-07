@@ -7,6 +7,7 @@
  * (documentacion/fe-fase7-anexo-pos.md): §3 (las tres salidas) y §4 (lo que
  * tiene que llevar el tiquete impreso).
  */
+import { TITULO_PRACTICA } from "@/lib/pos/practica"
 import type {
   Customer,
   DocumentoFiscalSolicitado,
@@ -388,9 +389,11 @@ export function clienteTiquete(
  * uno y aún no existe, o el de siempre si el negocio no factura electrónico.
  */
 export function tituloTiquete(
-  sale: Pick<Sale, "documentoFiscal">,
+  sale: Pick<Sale, "documentoFiscal" | "practica">,
   fiscal: TiqueteFiscal | null,
 ): string[] {
+  // Antes que nada: un papel de práctica nunca puede titularse «factura».
+  if (sale.practica) return TITULO_PRACTICA
   if (fiscal) {
     return [fiscal.tipo === "pos" ? DENOMINACION_POS : "FACTURA ELECTRÓNICA DE VENTA"]
   }
