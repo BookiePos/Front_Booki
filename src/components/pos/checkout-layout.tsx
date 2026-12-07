@@ -109,17 +109,33 @@ export function CheckoutGroup({
   const [interno, setInterno] = React.useState(defaultOpen)
   const abierto = openProp ?? interno
   const open = abierto || forceOpen
+  const ref = React.useRef<HTMLElement>(null)
+  const recienAbierto = React.useRef(false)
 
   function setAbierto(siguiente: (v: boolean) => boolean) {
     const valor = siguiente(abierto)
+    recienAbierto.current = valor
     if (openProp === undefined) setInterno(valor)
     onOpenChange?.(valor)
   }
 
+  // Lo que se abre al fondo de la columna quedaba por debajo del borde y
+  // parecía que el clic no había hecho nada. Se trae a la vista, sin saltos.
+  React.useEffect(() => {
+    if (!open || !recienAbierto.current) return
+    recienAbierto.current = false
+    ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+  }, [open])
+
   return (
     <section
+      ref={ref}
       className={cn(
-        "overflow-hidden rounded-xl border bg-card transition-colors",
+        // shrink-0: la columna es flex con scroll propio. Sin esto, al abrir
+        // un bloque el navegador no hacía scroll sino que aplastaba a todos
+        // y el overflow-hidden les cortaba el contenido: en una pantalla de
+        // portátil abrir uno dejaba el campo a medias y parecía no abrir.
+        "shrink-0 overflow-hidden rounded-xl border bg-card transition-colors",
         forceOpen ? "border-primary/45" : "border-border",
       )}
     >

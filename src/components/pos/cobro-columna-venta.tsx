@@ -413,7 +413,7 @@ export function CobroColumnaVenta({
           ariaLabel="Tipo de pedido"
           value={orderType}
           onChange={setOrderType}
-          columns={4}
+          columns={2}
           options={(
             Object.entries(ORDER_TYPE_LABELS) as [OrderType, string][]
           ).map(([key, lbl]) => ({ value: key, label: lbl }))}
