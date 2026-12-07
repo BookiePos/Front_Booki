@@ -10,6 +10,8 @@
  * hay recetas; sin recetas el producto no sabe cuánto cuesta; sin productos no
  * hay venta de práctica.
  */
+import { RUTA_PRACTICA } from "@/lib/pos/practica"
+
 import type { BusinessPlan, PlanFeature } from "@/lib/api"
 
 export type PasoId =
@@ -200,15 +202,16 @@ export const PASOS: PasoImplementacion[] = [
     titulo: "Caja y cobro",
     minutos: 5,
     queEs:
-      "Abrir la caja con la base del día, cobrar y cerrar el turno contando la plata. Una venta de práctica te muestra todo el camino en dos minutos.",
+      "Abrir la caja con la base del día, cobrar y cerrar el turno contando la plata. Una venta de práctica te muestra todo el cobro en dos minutos, sin que nada quede registrado.",
     porQue:
       "Es lo que vas a hacer todos los días. Mejor equivocarse hoy en una venta de prueba que mañana con un cliente esperando.",
     queLlenar: [
-      "Abre la caja con una base",
-      "Haz una venta de práctica y anúlala",
+      "Haz una venta de práctica: no gasta número de factura ni toca el inventario",
+      "Abre la caja con la base del día cuando vayas a vender de verdad",
       "Si tienes mesas, crea los salones y las mesas",
     ],
     enlaces: [
+      { texto: "Hacer una venta de práctica", href: RUTA_PRACTICA },
       { texto: "Ir al punto de venta", href: "/pos" },
       { texto: "Configurar mis mesas", href: "/panel/restaurante", giro: "restaurante" },
     ],
