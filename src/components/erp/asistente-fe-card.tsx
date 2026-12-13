@@ -263,6 +263,9 @@ function PanelCertificado({
   const [password, setPassword] = React.useState("")
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  // Confirmación que se queda en pantalla: el toast se va solo y el campo de
+  // archivo vuelve a «Seleccionar archivo», así que sin esto no se sabe si subió.
+  const [exito, setExito] = React.useState<string | null>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const emisor = datos?.emisor ?? null
   const est = estadoCertificado(emisor)
@@ -272,14 +275,23 @@ function PanelCertificado({
     const msg = validarCertificado({ archivo, password })
     if (msg || !archivo) {
       setError(msg)
+      setExito(null)
       return
     }
     setBusy(true)
     setError(null)
+    setExito(null)
     try {
       const r = await cargarCertificadoEmisor(sedeId, archivo, password)
       onCambio({ emisor: r.emisor, estado: datos?.estado ?? null })
+      const vence = r.emisor?.certVenceAt
+        ? ` Vence el ${new Date(r.emisor?.certVenceAt ?? "").toLocaleDateString("es-CO")}.`
+        : ""
+      setExito(`${r.reemplazado ? "Certificado reemplazado" : "Certificado cargado"}: ${archivo.name}.${vence}`)
       toast.success(r.reemplazado ? "Certificado reemplazado" : "Certificado cargado")
+      // Solo tras un éxito se limpia el archivo; si falla, queda elegido para reintentar.
+      setArchivo(null)
+      if (inputRef.current) inputRef.current.value = ""
       // Otro viaje por el estado: el backend recalcula lo que falta.
       void getEmisorConEstado(sedeId).then(onCambio).catch(() => undefined)
     } catch (err) {
@@ -287,8 +299,6 @@ function PanelCertificado({
     } finally {
       // La contraseña no se queda en memoria de la pantalla, haya salido bien o mal.
       setPassword("")
-      setArchivo(null)
-      if (inputRef.current) inputRef.current.value = ""
       setBusy(false)
     }
   }
@@ -339,14 +349,31 @@ function PanelCertificado({
       ) : (
         <form className="flex flex-col gap-3" onSubmit={subir}>
           {error && <FormAlert>{error}</FormAlert>}
+          {exito && (
+            <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
+              <CheckCircle2 className="size-4 shrink-0" aria-hidden />
+              {exito}
+            </p>
+          )}
           <FieldGrid cols={2}>
-            <Field id="cert-archivo" label={emisor.tieneCertificado ? "Nuevo certificado" : "Archivo .p12 / .pfx"}>
+            <Field
+              id="cert-archivo"
+              label={emisor.tieneCertificado ? "Nuevo certificado" : "Archivo .p12 / .pfx"}
+              hint={
+                archivo
+                  ? `Elegido: ${archivo.name} (${Math.max(1, Math.round(archivo.size / 1024))} KB). Escribe la contraseña y pulsa «${emisor.tieneCertificado ? "Reemplazar certificado" : "Subir certificado"}».`
+                  : "Ningún archivo elegido."
+              }
+            >
               <Input
                 id="cert-archivo"
                 ref={inputRef}
                 type="file"
                 accept=".p12,.pfx"
-                onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+                onChange={(e) => {
+                  setArchivo(e.target.files?.[0] ?? null)
+                  setExito(null)
+                }}
               />
             </Field>
             <Field id="cert-password" label="Contraseña del certificado">

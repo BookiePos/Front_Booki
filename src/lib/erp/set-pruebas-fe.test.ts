@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { HabilitacionFacturaVista } from "./api-einvoicing"
-import { estadoSetPruebas, faltantesSetPruebas, textoFaseSet } from "./set-pruebas-fe"
+import { estadoSetPruebas, faltantesSetPruebas, resumenDocsSet, textoFaseSet } from "./set-pruebas-fe"
 
 const emisorListo = {
   tipoAmbiente: "2",
@@ -114,5 +114,21 @@ describe("estadoSetPruebas", () => {
   it("un error de configuración (sin rechazos) no se presenta como rechazo de la DIAN", () => {
     const e = estadoSetPruebas(vista([doc("pendiente", 1)], { error: "No hay certificado para firmar." }))
     expect(e).toMatchObject({ fase: "en_curso", accion: "continuar", motivos: [] })
+  })
+})
+
+describe("resumenDocsSet", () => {
+  it("cuenta aceptados, en revisión, rechazados y por enviar", () => {
+    const docs = [
+      ...Array.from({ length: 8 }, () => ({ estado: "enviado" as const })),
+      { estado: "pendiente" as const },
+      { estado: "pendiente" as const },
+    ]
+    expect(resumenDocsSet(docs)).toEqual({ total: 10, aceptados: 0, enRevision: 8, rechazados: 0, porEnviar: 2 })
+  })
+  it("set_aceptado cuenta como aceptado y enviando como en revisión", () => {
+    expect(
+      resumenDocsSet([{ estado: "set_aceptado" }, { estado: "aceptado" }, { estado: "enviando" }, { estado: "rechazado" }]),
+    ).toEqual({ total: 4, aceptados: 2, enRevision: 1, rechazados: 1, porEnviar: 0 })
   })
 })
