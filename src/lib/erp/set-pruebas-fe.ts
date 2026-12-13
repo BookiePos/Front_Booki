@@ -148,3 +148,27 @@ export function textoFaseSet(e: EstadoSetPruebas): string {
     }
   }
 }
+
+export interface ResumenDocsSet {
+  total: number
+  aceptados: number
+  enRevision: number
+  rechazados: number
+  porEnviar: number
+}
+
+/**
+ * Cuántos documentos del set van en cada punto de la respuesta de la DIAN. Es lo
+ * que el dueño quiere ver de un vistazo («¿ya aceptó?») sin abrir la lista.
+ * `set_aceptado` cuenta como aceptado: la DIAN lo contesta con el set ya cerrado.
+ */
+export function resumenDocsSet(documentos: ReadonlyArray<{ estado: EstadoDocSetFactura }>): ResumenDocsSet {
+  const r: ResumenDocsSet = { total: documentos.length, aceptados: 0, enRevision: 0, rechazados: 0, porEnviar: 0 }
+  for (const d of documentos) {
+    if (d.estado === "aceptado" || d.estado === "set_aceptado") r.aceptados++
+    else if (d.estado === "enviado" || d.estado === "enviando") r.enRevision++
+    else if (d.estado === "rechazado") r.rechazados++
+    else r.porEnviar++
+  }
+  return r
+}

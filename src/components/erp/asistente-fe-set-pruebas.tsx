@@ -19,6 +19,7 @@ import {
   ETIQUETA_FASE_SET,
   estadoSetPruebas,
   faltantesSetPruebas,
+  resumenDocsSet,
   textoFaseSet,
 } from "@/lib/erp/set-pruebas-fe"
 
@@ -164,6 +165,8 @@ export function SetPruebasFe({
       {vista?.error && <FormAlert tone="warning">{vista.error}</FormAlert>}
       {error && <FormAlert>{error}</FormAlert>}
 
+      {vista && vista.documentos.length > 0 && <ResumenRespuestaDian documentos={vista.documentos} />}
+
       {vista && vista.documentos.length > 0 && (
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer select-none py-1">
@@ -217,5 +220,31 @@ export function SetPruebasFe({
         </>
       )}
     </section>
+  )
+}
+
+/**
+ * Lo que contestó la DIAN, a la vista: antes solo estaba dentro de «Ver los N
+ * documentos», y el dueño no sabía si ya habían aceptado sin abrir la lista.
+ */
+function ResumenRespuestaDian({ documentos }: { documentos: HabilitacionFacturaVista["documentos"] }) {
+  const r = resumenDocsSet(documentos)
+  const cifras: Array<{ etiqueta: string; valor: number; clase: string }> = [
+    { etiqueta: "Aceptados por la DIAN", valor: r.aceptados, clase: "text-emerald-700 dark:text-emerald-400" },
+    { etiqueta: "En revisión", valor: r.enRevision, clase: "text-foreground" },
+    { etiqueta: "Rechazados", valor: r.rechazados, clase: r.rechazados > 0 ? "text-destructive" : "text-foreground" },
+    { etiqueta: "Por enviar", valor: r.porEnviar, clase: "text-foreground" },
+  ]
+  return (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4" aria-label="Respuesta de la DIAN">
+      {cifras.map((c) => (
+        <div key={c.etiqueta}>
+          <dt className="text-xs text-muted-foreground">{c.etiqueta}</dt>
+          <dd className={`font-medium tabular-nums ${c.clase}`}>
+            {c.valor} <span className="text-xs font-normal text-muted-foreground">de {r.total}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
   )
 }
