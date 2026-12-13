@@ -3,6 +3,7 @@ import type { Sede } from "@/lib/pos/api-inventory"
 import { money, qty, dateTime } from "@/lib/pos/format"
 import { cn } from "@/lib/utils"
 import { LEYENDA_CONTINGENCIA } from "@/lib/offline/cola"
+import { LEYENDA_PRACTICA } from "@/lib/pos/practica"
 import {
   ETIQUETA_PROPINA,
   LEYENDA_CONTINGENCIA_DIAN,
@@ -164,7 +165,7 @@ export function Receipt({
 
       {/* Totales */}
       <div className="flex flex-col gap-1">
-        {(sale.discountTotal > 0 || sale.taxTotal > 0 || (sale.bagTaxTotal ?? 0) > 0 || sale.contingencia) && (
+        {(sale.discountTotal > 0 || sale.taxTotal > 0 || (sale.bagTaxTotal ?? 0) > 0 || sale.contingencia || sale.practica) && (
           <Row label="Subtotal" value={money(sale.subtotal)} muted />
         )}
         {sale.discountTotal > 0 && (
@@ -185,7 +186,7 @@ export function Receipt({
           ))
         ) : (
           <>
-            {sale.contingencia ? (
+            {sale.contingencia || sale.practica ? (
               <Row label="Impuestos" value="Incluidos" muted />
             ) : (
               sale.taxTotal > 0 && (
@@ -277,6 +278,9 @@ export function Receipt({
       )}
       {sale.contingencia && (
         <p className="text-center text-muted-foreground">{LEYENDA_CONTINGENCIA}</p>
+      )}
+      {sale.practica && (
+        <p className="text-center font-semibold">{LEYENDA_PRACTICA}</p>
       )}
       <p className="text-center text-muted-foreground">¡Gracias por su compra!</p>
     </div>

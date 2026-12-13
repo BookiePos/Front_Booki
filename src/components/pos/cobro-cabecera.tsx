@@ -15,6 +15,8 @@ interface CobroCabeceraProps {
   tipAmount: number
   deliveryFee: number
   netTotal: number
+  /** Venta de práctica: el título lo dice para que nadie cobre de verdad aquí. */
+  practica?: boolean
 }
 
 export function CobroCabecera({
@@ -26,12 +28,15 @@ export function CobroCabecera({
   tipAmount,
   deliveryFee,
   netTotal,
+  practica,
 }: CobroCabeceraProps) {
   return (
     <header className="shrink-0 border-b border-border bg-card px-4 py-3.5 text-foreground sm:px-5 sm:py-4">
       <div className="flex items-center gap-3 sm:gap-4">
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold leading-tight">Cobrar</p>
+          <p className="text-[15px] font-semibold leading-tight">
+            {practica ? "Cobrar (práctica: no se guarda)" : "Cobrar"}
+          </p>
           <p className="truncate text-xs text-muted-foreground sm:text-sm">
             {sede ? `${sede.name} · ` : ""}
             {contar(itemCount, "producto")}

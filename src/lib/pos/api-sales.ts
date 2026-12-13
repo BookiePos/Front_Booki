@@ -227,6 +227,11 @@ export interface Sale {
    * «Impuestos incluidos» con la leyenda de contingencia. Nunca viene del API.
    */
   contingencia?: boolean
+  /**
+   * Venta de práctica (`lib/pos/practica.ts`): se armó en el navegador y nunca
+   * llegó al servidor. El comprobante dice que no tiene validez. Nunca viene del API.
+   */
+  practica?: boolean
   sedeId: SedeRef
   cashierEmail: string
   cashierName?: string

@@ -3,6 +3,7 @@ import { PAYMENT_METHOD_LABELS, type Sale } from "@/lib/pos/api-sales"
 import type { Sede } from "@/lib/pos/api-inventory"
 import { dateTime, money, qty } from "@/lib/pos/format"
 import { LEYENDA_CONTINGENCIA } from "@/lib/offline/cola"
+import { LEYENDA_PRACTICA } from "@/lib/pos/practica"
 import {
   ETIQUETA_PROPINA,
   LEYENDA_CONTINGENCIA_DIAN,
@@ -132,7 +133,7 @@ export function reciboEscpos(
   }
   if (fiscal?.impuestos) {
     for (const t of fiscal.impuestos) b.fila(t.etiqueta, money(t.valor))
-  } else if (sale.contingencia) b.fila("Impuestos", "Incluidos")
+  } else if (sale.contingencia || sale.practica) b.fila("Impuestos", "Incluidos")
   else if (sale.taxTotal > 0) b.fila("Impuestos", money(sale.taxTotal))
   b.negrita(true).fila("TOTAL", money(sale.total)).negrita(false)
   if (propina > 0) {
@@ -171,6 +172,7 @@ export function reciboEscpos(
 
   b.separador().alinear("centro")
   if (sale.contingencia) b.texto(LEYENDA_CONTINGENCIA)
+  if (sale.practica) b.negrita(true).texto(LEYENDA_PRACTICA).negrita(false)
   if (sede?.legalNote) b.texto(sede.legalNote)
   b.texto("¡Gracias por su compra!")
   b.alinear("izquierda").avanzar(3)
