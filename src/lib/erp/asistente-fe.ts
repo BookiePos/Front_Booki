@@ -243,9 +243,16 @@ export function estadoCertificado(
   return { tono: "ok", texto: `Vigente, vence en ${dias} días.`, diasRestantes: dias }
 }
 
+/** Texto del 503 cuando el backend no manda uno propio. */
+export const MENSAJE_503_GENERICO =
+  "El servidor no pudo completar la operación en este momento. Inténtalo de nuevo en unos minutos; si sigue, avisa al soporte."
+
 export function mensajeErrorEmisor(err: unknown): string {
   if (err instanceof ApiError && err.status === 503) {
-    return "Falta la llave de cifrado en el servidor; avisa al soporte."
+    // Un 503 puede ser la llave de cifrado, el almacenamiento o un servicio
+    // caído: se muestra lo que dijo el backend, no una causa supuesta.
+    const propio = err.message?.trim()
+    return propio && !/^Error \d+$/.test(propio) ? propio : MENSAJE_503_GENERICO
   }
   if (err instanceof ApiError && err.status === 403) {
     return "No tienes permiso para esta acción."

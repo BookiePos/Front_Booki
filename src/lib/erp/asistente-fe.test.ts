@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { EmisorVista, EstadoEmisor, ResolutionRow } from "./api-einvoicing"
+import { ApiError } from "@/lib/api"
 import {
   armarPayloadFactura,
   estadoCertificado,
+  MENSAJE_503_GENERICO,
+  mensajeErrorEmisor,
   pasosAsistente,
   resumenPasos,
   validarCertificado,
@@ -167,5 +170,19 @@ describe("estadoCertificado", () => {
   })
   it("sin fecha conocida pide volver a subirlo", () => {
     expect(estadoCertificado({ tieneCertificado: true }, ahora).tono).toBe("error")
+  })
+})
+
+describe("mensajeErrorEmisor", () => {
+  it("en un 503 muestra lo que dijo el backend, no una causa supuesta", () => {
+    const err = new ApiError(503, "No se pudo preparar el almacenamiento privado.")
+    expect(mensajeErrorEmisor(err)).toBe("No se pudo preparar el almacenamiento privado.")
+  })
+  it("en un 503 sin cuerpo cae a un texto genérico", () => {
+    expect(mensajeErrorEmisor(new ApiError(503, "Error 503"))).toBe(MENSAJE_503_GENERICO)
+    expect(mensajeErrorEmisor(new ApiError(503, ""))).toBe(MENSAJE_503_GENERICO)
+  })
+  it("un 403 sigue diciendo que falta permiso", () => {
+    expect(mensajeErrorEmisor(new ApiError(403, "Forbidden"))).toBe("No tienes permiso para esta acción.")
   })
 })
